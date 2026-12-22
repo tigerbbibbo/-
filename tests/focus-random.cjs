@@ -3,15 +3,16 @@ const vm = require('vm');
 const assert = require('assert/strict');
 const nodes = new Map(), storage = new Map();
 let now = 1000, tick;
+const listeners = {};
 const node = key => {
   if (!nodes.has(key)) nodes.set(key, {value: key === '#mode' ? 'normal' : '', style: {}, focus() {}, select() {}, click() {}});
   return nodes.get(key);
 };
 const ctx = vm.createContext({
-  document: {querySelector: node, addEventListener() {}, createElement: () => node('link')},
+  document: {querySelector: node, addEventListener: (event, fn) => {listeners[event] = fn}, createElement: () => node('link')},
   localStorage: {getItem: k => storage.get(k) || null, setItem: (k,v) => storage.set(k,v)},
   performance: {now: () => now}, setInterval: fn => {tick = fn; return 1}, clearInterval() {}, setTimeout() {},
-  Blob, URL, assert, console,
+  Blob, URL, assert, console, listeners,
   advance: ms => {now += ms; tick()},
 });
 const file = process.argv[2] || 'focus-game.html';
@@ -46,6 +47,7 @@ runMode='normal';round=0;session=missions.slice(0,3);results=[];
 for(round=0;round<3;round++){play();if(task.memory)advance(configs.normal.exposure*1000);advance(7000);finish(task.answer,false)}
 summary();assert.ok(app.innerHTML.includes('94'));assert.ok(app.innerHTML.includes('21.0초'));
 round=0;play();advance(2000);finish('0',false);advance(33000);assert.equal(phase,'feedback');assert.equal(results.at(-1).timedOut,true);assert.equal(results.at(-1).score,0);
+round=0;session=[missions[0]];results=[];play();advance(2000);finish('0',false);document.hidden=true;listeners.visibilitychange();assert.equal(phase,'interrupted');document.hidden=false;intro();play();advance(5000);finish(task.answer,false);assert.equal(results[0].attempts,2);assert.equal(results[0].seconds,7);assert.equal(results[0].points,50);
 localStorage.getItem=()=>{throw Error('blocked')};localStorage.setItem=()=>{throw Error('blocked')};
 for(let i=0;i<10;i++){const before=lastSession.slice(),next=selectMissions().map(m=>m.id);assert.ok(!next.every(id=>before.includes(id)))}
 console.log('PASS: 14 missions x 3 difficulties; shuffle-bag coverage; answer generation; wrong-answer retries preserve problem and timer; attempt penalty; score; timeout; storage fallback');
