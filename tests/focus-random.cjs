@@ -21,7 +21,7 @@ vm.runInContext(source, ctx);
 vm.runInContext(`
 const positions=[new Set(),new Set(),new Set()];let previous=[];const firstCycle=new Set();
 for(let i=0;i<300;i++){
- const ids=selectMissions().map(m=>m.id);assert.equal(new Set(ids).size,3);assert.ok(!ids.every(id=>previous.includes(id)));ids.forEach((id,j)=>{positions[j].add(id);if(i<5)firstCycle.add(id)});previous=ids;
+ const ids=selectMissions().map(m=>m.id);assert.equal(new Set(ids).size,3);assert.ok(ids.every(id=>!previous.includes(id)));ids.forEach((id,j)=>{positions[j].add(id);if(i<5)firstCycle.add(id)});previous=ids;
 }
 assert.equal(firstCycle.size,14);positions.forEach(s=>assert.equal(s.size,14));
 for(const [difficulty,c] of Object.entries(configs)){
@@ -49,6 +49,6 @@ summary();assert.ok(app.innerHTML.includes('94'));assert.ok(app.innerHTML.includ
 round=0;play();advance(2000);finish('0',false);advance(33000);assert.equal(phase,'feedback');assert.equal(results.at(-1).timedOut,true);assert.equal(results.at(-1).score,0);
 round=0;session=[missions[0]];results=[];play();advance(2000);finish('0',false);document.hidden=true;listeners.visibilitychange();assert.equal(phase,'interrupted');document.hidden=false;intro();play();advance(5000);finish(task.answer,false);assert.equal(results[0].attempts,2);assert.equal(results[0].seconds,7);assert.equal(results[0].points,50);
 localStorage.getItem=()=>{throw Error('blocked')};localStorage.setItem=()=>{throw Error('blocked')};
-for(let i=0;i<10;i++){const before=lastSession.slice(),next=selectMissions().map(m=>m.id);assert.ok(!next.every(id=>before.includes(id)))}
+for(let i=0;i<10;i++){const before=lastSession.slice(),next=selectMissions().map(m=>m.id);assert.ok(next.every(id=>!before.includes(id)))}
 console.log('PASS: 14 missions x 3 difficulties; shuffle-bag coverage; answer generation; wrong-answer retries preserve problem and timer; attempt penalty; score; timeout; storage fallback');
 `,ctx);

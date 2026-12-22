@@ -31,23 +31,22 @@ function stop(){clearInterval(timer);timer=null}
 function readStore(key,fallback){try{return JSON.parse(localStorage.getItem(key))||fallback}catch{return fallback}}
 function readBest(){const b=readStore(BEST_KEY,{});return b&&typeof b==='object'&&!Array.isArray(b)?b:{}}
 function selectMissions(){
- const saved=readStore(LAST_KEY,lastSession),previous=Array.isArray(saved)?saved:[];
+ const saved=readStore(LAST_KEY,lastSession),previous=Array.isArray(saved)?[...new Set(saved)].filter(id=>missions.some(m=>m.id===id)).slice(0,3):[];
  const stored=readStore(BAG_KEY,missionBag);
  let bag=Array.isArray(stored)?[...new Set(stored)].filter(id=>missions.some(m=>m.id===id)):[];
  const chosen=[];
  while(chosen.length<3){
   if(!bag.length)bag=shuffle(missions.map(m=>m.id));
-  const index=bag.findIndex(id=>!chosen.includes(id));
-  if(index<0){bag=shuffle(missions.map(m=>m.id).filter(id=>!chosen.includes(id)));continue}
+  const index=bag.findIndex(id=>!chosen.includes(id)&&!previous.includes(id));
+  if(index<0){bag.push(...shuffle(missions.map(m=>m.id).filter(id=>!chosen.includes(id)&&!previous.includes(id)&&!bag.includes(id))));continue}
   chosen.push(bag.splice(index,1)[0]);
  }
- if(chosen.every(id=>previous.includes(id))){const i=bag.findIndex(id=>!chosen.includes(id));if(i>=0){const replacement=bag.splice(i,1)[0];bag.push(chosen[2]);chosen[2]=replacement}}
  shuffle(chosen);lastSession=chosen;missionBag=bag;
  try{localStorage.setItem(LAST_KEY,JSON.stringify(chosen));localStorage.setItem(BAG_KEY,JSON.stringify(bag))}catch{}
  return chosen.map(id=>missions.find(m=>m.id===id));
 }
 function describe(m,c){return m.memory?`숫자 ${c.memory}개가 ${c.exposure}초 동안 보입니다. 사라지면 ${m.reverse?'거꾸로':m.ascending?'작은 숫자부터 큰 숫자 순서로':'같은 순서로'} 입력하세요.`:m.description}
-function home(){stop();resumeSnapshot=null;phase='home';const best=readBest();app.innerHTML=`<div class="pill" style="display:inline-block">14가지 게임 중 랜덤 3개 · 약 2분</div><h1>매번 새로운 조합으로<br>집중을 깨워보세요.</h1><p class="muted">한 판에 서로 다른 미션 3개! 순서도 무작위로 섞어요.</p><div class="card"><div class="pills">${missions.map(m=>`<span class="pill">${m.name}</span>`).join('')}</div><p>게임마다 안내에 맞는 답을 입력하세요. 틀리면 같은 문제에서 다시 답할 수 있어요. 재입력 중에도 시간은 계속 흐릅니다. 첫 시도 정답을 우선하는 정확도 70%와 응답 속도 30%를 반영해 최종 집중력 지수를 계산합니다.</p><p class="muted">전체 14종을 섞어 돌아가며 뽑고, 뽑힌 3개의 순서도 섞습니다. 직전 판과 같은 조합은 피합니다. 난이도와 게임 조합에 따라 점수가 달라질 수 있어요.</p><label for="mode">난이도 </label><select id="mode">${Object.entries(configs).map(([k,v])=>`<option value="${k}" ${mode===k?'selected':''}>${v.label}</option>`).join('')}</select><div class="actions"><button id="start">랜덤 미션 시작 →</button></div><p class="muted" id="best"></p></div>`;const update=()=>{mode=document.querySelector('#mode').value;document.querySelector('#best').textContent=best[mode]!=null?`이 기기의 랜덤 모드 최고 기록: ${best[mode]} / 100`:'첫 랜덤 기록을 만들어 보세요.'};document.querySelector('#mode').onchange=update;update();document.querySelector('#start').onclick=()=>{runMode=mode;round=0;results=[];session=selectMissions();intro()}}
+function home(){stop();resumeSnapshot=null;phase='home';const best=readBest();app.innerHTML=`<div class="pill" style="display:inline-block">14가지 게임 중 랜덤 3개 · 약 2분</div><h1>매번 새로운 조합으로<br>집중을 깨워보세요.</h1><p class="muted">한 판에 서로 다른 미션 3개! 순서도 무작위로 섞어요.</p><div class="card"><div class="pills">${missions.map(m=>`<span class="pill">${m.name}</span>`).join('')}</div><p>게임마다 안내에 맞는 답을 입력하세요. 틀리면 같은 문제에서 다시 답할 수 있어요. 재입력 중에도 시간은 계속 흐릅니다. 첫 시도 정답을 우선하는 정확도 70%와 응답 속도 30%를 반영해 최종 집중력 지수를 계산합니다.</p><p class="muted">전체 14종을 섞어 돌아가며 뽑고, 뽑힌 3개의 순서도 섞습니다. 한 판 안에서 중복되지 않고, 직전 판에 나온 게임 3종도 다음 판에서 제외합니다. 난이도와 게임 조합에 따라 점수가 달라질 수 있어요.</p><label for="mode">난이도 </label><select id="mode">${Object.entries(configs).map(([k,v])=>`<option value="${k}" ${mode===k?'selected':''}>${v.label}</option>`).join('')}</select><div class="actions"><button id="start">랜덤 미션 시작 →</button></div><p class="muted" id="best"></p></div>`;const update=()=>{mode=document.querySelector('#mode').value;document.querySelector('#best').textContent=best[mode]!=null?`이 기기의 랜덤 모드 최고 기록: ${best[mode]} / 100`:'첫 랜덤 기록을 만들어 보세요.'};document.querySelector('#mode').onchange=update;update();document.querySelector('#start').onclick=()=>{runMode=mode;round=0;results=[];session=selectMissions();intro()}}
 function intro(){stop();phase='intro';const c=configs[runMode],m=session[round];app.innerHTML=`<p class="muted">MISSION 0${round+1} / 03 · ${c.label}</p><h1>${m.name}</h1><div class="pills">${session.map((x,i)=>`<span class="pill">${i+1}. ${x.name}</span>`).join('')}</div><div class="card"><p>${describe(m,c)}</p><p class="muted">제한 시간 ${c.limit}초${m.memory?' · 숫자 표시 시간 제외':''}. 미션 사이에는 쉬어도 괜찮아요.</p><button id="ready">준비됐어요 →</button></div>`;document.querySelector('#ready').onclick=play}
 function makeTask(m,c){
  if(m.memory){const cells=shuffle(['1','2','3','4','5','6','7','8','9']).slice(0,c.memory);return {cells,answer:(m.reverse?cells.slice().reverse():m.ascending?cells.slice().sort((a,b)=>Number(a)-Number(b)):cells).join(''),memory:true}}
